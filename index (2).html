@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Escala da Igreja</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--tx:#17262b;--mu:#566870;--ac:#0f6b63;--on:#fff;--bd:#d3dfdc;--er:#b3261e;--soft:#e2efec}
+@media(prefers-color-scheme:dark){:root{--bg:#10191b;--card:#18252a;--tx:#eaf2f0;--mu:#9db1b6;--ac:#5fc9bc;--on:#06201d;--bd:#2c3f45;--er:#ff8a80;--soft:#1f3236}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 14px 90px}
+h1{font-size:24px;margin:8px 0 14px}h2{font-size:20px;margin:0 0 8px;text-transform:capitalize}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;font-weight:600;color:var(--mu);margin:12px 0 4px;font-size:16px}
+input,select,textarea{width:100%;min-height:52px;font:inherit;color:var(--tx);background:var(--bg);border:2px solid var(--bd);border-radius:10px;padding:10px;margin-top:4px}
+input[type=checkbox]{width:26px;min-height:26px;margin:0;flex:none}
+textarea{min-height:100px}
+button,.btn{display:flex;align-items:center;justify-content:center;min-height:52px;font:inherit;font-weight:700;border:0;border-radius:12px;padding:0 18px;background:var(--ac);color:var(--on);width:100%;margin-top:12px;cursor:pointer;text-decoration:none}
+button.sec{background:transparent;color:var(--tx);border:2px solid var(--bd);width:auto;margin:0;min-height:44px}
+.btn.wa{background:#17743f;color:#fff}
+.bar,.mes,.row,.row2{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mes{margin:8px 0}.mes b{text-transform:capitalize;font-size:20px}
+.row,.row2{padding:8px 0;border-bottom:1px solid var(--bd)}
+.row2 input{width:44%;margin:0}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+nav button{flex:1;width:auto;min-height:48px;margin:0;font-size:15px;background:var(--card);color:var(--tx);border:2px solid var(--bd);padding:0 8px}
+nav button.on{background:var(--ac);color:var(--on);border-color:var(--ac)}
+.chip{display:flex;align-items:center;gap:10px;font-weight:500;color:var(--tx);font-size:18px;min-height:46px;margin:0}
+.hint{background:var(--soft);border-radius:10px;padding:10px;margin:8px 0}
+small{color:var(--mu)}.er{color:var(--er)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 18px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<main id="app"></main><div id="toast"></div>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,onAuthStateChanged}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,collection,getDocs,writeBatch}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const cfg={
+  apiKey:"AIzaSyCIEMXeJ3KqmYB64p_aWhoCLSbNx0X4E_A",
+  authDomain:"igreja-iap-77a88.firebaseapp.com",
+  projectId:"igreja-iap-77a88",
+  appId:"1:4964312817:web:839ae645ec80c607186b50"
+};
+
+const app=initializeApp(cfg),auth=getAuth(app),db=getFirestore(app);
+const DOM="@escala.igreja";
+const ALAS={coord:"Coordenação (painel completo)",musica:"Ministério de Celebração",mca:"Classe das crianças (MCA)",midia:"Mídia",jovens:"Ministério dos Jovens",ebs:"EBS",membro:"Membro (só a própria escala)"};
+const RESP={musica:"Adria",mca:"Lívia",midia:"Tarelly",jovens:"Ana Maria e Apolo"};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=u=>u.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const raiz=$("#app");
+const hoje=new Date();
+let me=null,P=[],AD={},C={},tab="escala",alaSel="musica",ym=[hoje.getFullYear(),hoje.getMonth()];
+const aviso=(s,t,er)=>{const e=$(s);if(e){e.textContent=t;e.className=er?"er":""}};
+function toast(t){const e=$("#toast");e.textContent=t;e.className="on";clearTimeout(toast.h);toast.h=setTimeout(()=>e.className="",2200)}
+const pid=i=>P.find(p=>p.id===i);
+const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const br=i=>i.split("-").reverse().join("/").slice(0,5);
+const mes=()=>new Date(ym[0],ym[1],1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+const dnome=d=>d.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+const fone=t=>{const n=String(t).replace(/\D/g,"");return n.length<=11?"55"+n:n};
+const wa=(n,t)=>"https://wa.me/"+(n?fone(n):"")+"?text="+encodeURIComponent(t);
+function cultos(){const a=[],d=new Date(ym[0],ym[1],1);while(d.getMonth()===ym[1]){if(d.getDay()===6||d.getDay()===0)a.push(new Date(d));d.setDate(d.getDate()+1)}return a}
+const pode=f=>me.ala==="coord"||(me.ala==="musica"&&f==="lou")||(me.ala==="midia"&&f==="cob");
+const ver=f=>!(me.ala==="musica"&&f==="cob")&&!(me.ala==="midia"&&f==="dir");
+const alaAtual=()=>me.ala==="coord"?alaSel:me.ala;
+function conf(b){if(b.dataset.a!=="1"){b.dataset.a="1";b.textContent="Confirmar?";return false}return true}
+function abas(){const a=me.ala;
+  if(a==="coord")return[["escala","📅 Escala"],["min","🙌 Ministérios"],["pessoas","👥 Pessoas"],["acessos","🔑 Acessos"],["imp","📥 Importar"]];
+  if(a==="musica")return[["escala","📅 Escala"],["min","🎵 Celebração"]];
+  if(a==="mca")return[["min","🧒 Classe das crianças"]];
+  if(a==="midia")return[["escala","📅 Escala"],["min","📸 Mídia"]];
+  return[["min","🙌 Meu ministério"]];
+}
+
+function entrar(msg){
+  raiz.innerHTML=`<h1>⛪ Escala da Igreja</h1><div class="card"><label>Usuário</label><input id="u" autocomplete="username" autocapitalize="none"><label>Senha</label><input id="p" type="password" autocomplete="current-password"><button id="go">Entrar</button><p class="er">${esc(msg||"")}</p></div>`;
+  $("#go").onclick=async()=>{try{await signInWithEmailAndPassword(auth,norm($("#u").value)+DOM,$("#p").value)}catch(e){entrar("Usuário ou senha incorretos.")}};
+}
+
+onAuthStateChanged(auth,async u=>{
+  if(!u){me=null;return entrar()}
+  let s;try{s=await getDoc(doc(db,"users",u.uid))}catch(e){s=null}
+  if(!s||!s.exists()){raiz.innerHTML=`<h1>⛪ Escala da Igreja</h1><div class="card">Seu acesso ainda não foi liberado. Fale com a coordenação.</div><button id="out">Sair</button>`;$("#out").onclick=()=>signOut(auth);return}
+  me=s.data();
+  try{const r=await getDoc(doc(db,"config","pessoas"));P=r.exists()?(r.data().lista||[]):[]}catch(e){P=[]}
+  tab=abas()[0][0];inicio();
+});
+
+function inicio(){
+  raiz.innerHTML=`<h1>⛪ Escala da Igreja</h1><div class="bar"><span>Olá, <b>${esc(me.nome)}</b><br><small>${esc(ALAS[me.ala]||me.ala)}</small></span><button class="sec" id="out">Sair</button></div><nav id="nav"></nav><div id="conteudo"></div>`;
+  $("#out").onclick=()=>signOut(auth);ir(tab);
+}
+async function ir(t){
+  tab=t;$("#nav").innerHTML=abas().map(a=>`<button data-tab="${a[0]}" class="${a[0]===t?"on":""}">${a[1]}</button>`).join("");
+  $("#conteudo").innerHTML="<small>Carregando…</small>";
+  try{await({escala,min,pessoas,acessos,imp}[t])()}catch(e){$("#conteudo").innerHTML='<p class="er">Não foi possível carregar. Confira a internet e tente de novo.</p>'}
+}
+
+/* ---------- Escala dos cultos ---------- */
+async function escala(){
+  C={};(await getDocs(collection(db,"cultos"))).forEach(d=>C[d.id]=d.data());
+  let rep=[];if(me.ala==="coord"||me.ala==="musica"){try{rep=((await getDoc(doc(db,"alas","musica"))).data()||{}).rep||[]}catch(e){}}
+  const opt=v=>`<option value="">— escolher —</option>`+P.map(p=>`<option value="${p.id}"${p.id===v?" selected":""}>${esc(p.name)}</option>`).join("");
+  let h=`<div class="mes"><button class="sec" data-m="-1">‹</button><b>${esc(mes())}</b><button class="sec" data-m="1">›</button></div>`;
+  if(!P.length)h+=`<div class="hint">Ainda não há pessoas cadastradas. A coordenação pode importar os dados do app antigo na aba Importar.</div>`;
+  cultos().forEach(d=>{const k=key(d),c=C[k]||{},sab=d.getDay()===6;
+    const sel=(f,t)=>ver(f)?`<label>${t}</label><select data-k="${k}" data-f="${f}"${pode(f)?"":" disabled"}>${opt(c[f])}</select>`:"";
+    h+=`<div class="card"><h2>${esc(dnome(d))}</h2>${sel("dir","Dirigente do culto")}${sel("preg","Pregador(a)")}${sab?sel("prof","Professor(a) da EBS"):""}${sel("cob","Cobertura da mídia")}<label>Louvores (um por linha)</label>${rep.length&&pode("lou")?`<select data-pk="${k}"><option value="">+ Escolher do repertório</option>${rep.map(x=>`<option>${esc(x.t)}</option>`).join("")}</select>`:""}<textarea data-k="${k}" data-f="lou"${pode("lou")?"":" disabled"}>${esc(c.lou||"")}</textarea></div>`});
+  $("#conteudo").innerHTML=h;
+}
+async function salvaCampo(k,f,v){try{await setDoc(doc(db,"cultos",k),{[f]:v},{merge:true});toast("Salvo")}catch(e){toast("Não foi possível salvar")}}
+
+/* ---------- Ministérios ---------- */
+async function min(){
+  const r=await getDoc(doc(db,"alas",alaAtual()));AD=r.exists()?r.data():{};pintaMin();
+}
+const salvaAla=async()=>{try{await setDoc(doc(db,"alas",alaAtual()),AD,{merge:true});toast("Salvo")}catch(e){toast("Não foi possível salvar")}};
+function listaH(k,t,ph,dated){const a=AD[k]||[];
+  return`<label>${t}</label>`+a.map((x,i)=>`<div class="row"><span>${x.d?`<b>${br(x.d)}</b> – `:""}${esc(x.t)}</span><button class="sec" data-ld="${k}:${i}">Apagar</button></div>`).join("")+(a.length?"":"<small>Nada ainda.</small>")+(dated?`<input type="date" id="d_${k}">`:"")+`<input id="t_${k}" placeholder="${ph}" autocomplete="off"><button data-la="${k}">+ Adicionar</button>`;
+}
+function tarefasH(k){const a=AD.tarefas||[],ok=a.filter(x=>x.ok).length;
+  return`<label>${k==="midia"?"Entregas":"Pendências"}${a.length?` (${ok} de ${a.length} feitas)`:""}</label>`+a.map((x,i)=>`<div class="row"><label class="chip" style="flex:1"><input type="checkbox" data-tk="${i}"${x.ok?" checked":""}><span style="${x.ok?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}</span></label><button class="sec" data-ld="tarefas:${i}">Apagar</button></div>`).join("")+`<input id="t_tarefas" placeholder="Nova pendência…" autocomplete="off"><button data-la="tarefas">+ Adicionar</button>`;
+}
+function msgEnsaio(){const a=(AD.ensaio||[]).filter(x=>x.d>=key(new Date()));return"🎵 *Ensaios de música*\n"+a.map(x=>"• "+br(x.d)+" – "+x.t).join("\n")+"\n\nContamos com você! 🙏"}
+function pintaMin(){
+  const k=alaAtual(),c=me.ala==="coord";
+  let h=c?`<div class="card"><label>Ver a ala</label><select data-sa="1">${["musica","mca","midia","jovens","ebs"].map(x=>`<option value="${x}"${x===k?" selected":""}>${esc(ALAS[x])}</option>`).join("")}</select></div>`:"";
+  if(k==="mca")h+=mesNavH();h+=`<div class="card"><h2>${esc(ALAS[k]||k)}</h2>`;
+  if(RESP[k])h+=`<label>Responsável</label><div class="hint">${esc(RESP[k])}</div>`;
+  h+=equipeH();
+  if(k==="musica")h+=listaH("rep","🎼 Repertório (você escolhe os louvores)","Nome do louvor")+listaH("ensaio","📢 Dias de ensaio (avisar no culto)","Ex.: ensaio geral às 19h",1)+`<a class="btn wa" target="_blank" rel="noopener" href="${wa("",msgEnsaio())}">Avisar a equipe sobre os ensaios</a>`;
+  else if(k==="mca")h+=lembH()+mcaEscalaH()+listaH("plano","📋 Plano de Ação Regional do MCA (temas por data)","Tema conforme o Plano",1)+cantaH()+listaH("mcalou","🎶 Louvores para ensaiar","Nome do louvor");
+  else h+=`<div class="hint">As telas deste ministério chegam na próxima etapa. Os dados do app antigo já estão guardados.</div>`;
+  h+=tarefasH(k)+`</div>`;
+  $("#conteudo").innerHTML=h;
+}
+
+/* ---------- MCA e equipe ---------- */
+const MPROF=["Mayara","Lívia","Luiza Gabriele","Sofia","Marcela","Victória","Andressa"],LAN=["Daniele","Adria","Girlane","Valcivane","Andressa","Ana Maria"],MAES=["Andressa","Valcivane","Nice","Girlane","Ana Maria","Abgahil"];
+const por=a=>P.filter(p=>a.includes(p.name));
+const uq=a=>a.filter((x,i,b)=>x&&b.indexOf(x)===i);
+const prim=p=>p.name.split(" ")[0];
+const dd=(dt,f)=>((AD.datas||{})[dt]||{})[f]||"";
+const nomes=a=>uq(a).map(i=>pid(i)).filter(Boolean).map(p=>"*Ir. "+p.name+"*").join(" e ")||"_a definir_";
+const canta=d=>{const w=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/604800000);return(w+(AD.flip?1:0))%2===0};
+const mesNavH=()=>`<div class="mes"><button class="sec" data-m="-1">‹</button><b>${esc(mes())}</b><button class="sec" data-m="1">›</button></div>`;
+function selD(dt,f,a){return`<select data-md="${dt}:${f}"><option value="">— escolher —</option>${por(a).map(p=>`<option value="${p.id}"${p.id===dd(dt,f)?" selected":""}>${esc(p.name)}</option>`).join("")}</select>`}
+function linha(p,t){return`<div class="row"><span>${esc(p.name)}${p.phone?"":" <small>(sem número)</small>"}</span><a class="btn wa" style="width:auto;min-height:44px;margin:0;padding:0 14px" target="_blank" rel="noopener" href="${wa(p.phone,t)}">Enviar</a></div>`}
+function equipeH(){const e=AD.equipe||[];return`<label>Equipe (${e.length})</label>`+e.map(i=>pid(i)).filter(Boolean).map(p=>`<div class="row"><span>${esc(p.name)}</span><button class="sec" data-eqdel="${p.id}">Tirar</button></div>`).join("")+(P.length?`<select data-eqadd="1"><option value="">+ Adicionar pessoa à equipe</option>${P.filter(p=>!e.includes(p.id)).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>`:"")}
+function mcaEscalaH(){let h=`<label>👩 Escala das professoras e lanche de domingo</label><small>Sábado: lanche compartilhado (as mães contribuem). Domingo: 1 ou 2 irmãs levam o lanche completo.</small>`;
+  cultos().forEach(d=>{const q=key(d),dm=d.getDay()===0;
+    h+=`<div class="row" style="display:block"><b>${dm?"Domingo":"Sábado"} ${br(q)}</b><small>Professora</small>${selD(q,"mcaprof",MPROF)}<small>Auxiliar</small>${selD(q,"mcaprof2",MPROF)}${dm?`<small>🍎 Lanche completo</small>${selD(q,"lan1",LAN)}${selD(q,"lan2",LAN)}`:""}</div>`});
+  return h}
+function cantaH(){const pl=AD.plano||[];let h=`<label>🎤 Dias de cantar, tema e mensagem</label><button class="sec" data-flip="1" style="margin:6px 0">Inverter (trocar sábado sim/não)</button>`;
+  cultos().filter(d=>d.getDay()===6).forEach(d=>{const q=key(d),p=pl.find(x=>x.d===q);
+    h+=`<div class="row" style="display:block"><b>${br(q)}</b> – ${canta(d)?"🎤 MCA canta":"<small>não canta</small>"}${p?`<div class="hint">📋 Plano: ${esc(p.t)}</div>`:""}${pl.length?`<select data-mp="${q}"><option value="">+ Escolher tema do Plano</option>${pl.map((x,i)=>`<option value="${i}">${br(x.d)} – ${esc(x.t)}</option>`).join("")}</select>`:""}<input data-md="${q}:tema" placeholder="Tema da mensagem" value="${esc(dd(q,"tema"))}"><input data-md="${q}:msg" placeholder="Mensagem bíblica do dia" value="${esc(dd(q,"msg"))}"><textarea data-md="${q}:moral" placeholder="Explicação moral (o que as crianças aprendem)">${esc(dd(q,"moral"))}</textarea></div>`});
+  return h}
+function lembH(){
+  const sb=cultos().filter(d=>d.getDay()===6),n=sb.find(d=>key(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1))>=key(hoje))||sb[0];if(!n)return"";
+  const dm=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),q=key(n),qd=key(dm),dw=hoje.getDay(),hr=hoje.getHours()+hoje.getMinutes()/60;
+  let h=`<label>⏰ Lembretes de ${br(q)} (sáb) e ${br(qd)} (dom)</label>`;
+  if(dw===5&&hr>=14)h+=`<div class="hint">📣 Agora é hora: confirmar as professoras (sexta 14:00).</div>`;
+  if(dw===5&&hr>=18)h+=`<div class="hint">📣 Agora é hora: lembrar as mães do lanche compartilhado (sexta 18:00).</div>`;
+  if(dw===0&&hr>=10.5)h+=`<div class="hint">📣 Agora é hora: lembrar as irmãs do lanche (domingo 10:30).</div>`;
+  const ps=[dd(q,"mcaprof"),dd(q,"mcaprof2"),dd(qd,"mcaprof"),dd(qd,"mcaprof2")];
+  const m14="Oii, A Paz do Senhor! 🙏 Boa tarde.\nConforme o cronograma as professoras e auxiliares:\n\n• Sábado: "+nomes([ps[0],ps[1]])+"\n\n• Domingo: "+nomes([ps[2],ps[3]])+"\n\n🙌";
+  h+=`<b>Sexta 14:00 – confirmar professoras e auxiliares</b>`;
+  uq(ps).forEach(i=>{const p=pid(i);if(p)h+=linha(p,m14)});
+  h+=uq(ps).length?`<a class="btn wa" target="_blank" rel="noopener" href="${wa("",m14)}">Enviar no grupo das professoras</a>`:`<br><small>Escale as professoras abaixo.</small>`;
+  const m18="Oii. Boa tarde. A Paz de Cristo!! 🙏\n\nLembrete: lanche compartilhado das crianças amanhã 🤍\n\nFeliz sábado! 🕊️";
+  h+=`<br><b>Sexta 18:00 – lanche compartilhado</b>`;
+  por(MAES).forEach(p=>{h+=linha(p,m18)});
+  h+=`<a class="btn wa" target="_blank" rel="noopener" href="${wa("",m18)}">Enviar no grupo das mães</a>`;
+  h+=`<br><b>Domingo 10:30 – lanche completo</b>`;
+  const ls=uq([dd(qd,"lan1"),dd(qd,"lan2")]).map(i=>pid(i)).filter(Boolean);
+  ls.forEach(p=>{const o=ls.find(x=>x!==p);h+=linha(p,"Oii, "+prim(p)+". A Paz! 🤍\nColoquei você"+(o?" e a Ir. "+o.name:"")+" na escala do lanche do domingo 🙏")});
+  if(!ls.length)h+=`<br><small>Escale as irmãs do lanche abaixo.</small>`;
+  return h+`<br><small>O app não dispara sozinho: ele avisa o horário e deixa a mensagem pronta para enviar com um toque.</small>`}
+
+/* ---------- Pessoas ---------- */
+const salvaP=async()=>{try{await setDoc(doc(db,"config","pessoas"),{lista:P});toast("Salvo")}catch(e){toast("Não foi possível salvar")}};
+function pessoas(){
+  $("#conteudo").innerHTML=`<div class="card"><h2>Pessoas (${P.length})</h2><small>Escreva o WhatsApp com DDD. Ele é salvo ao sair do campo.</small>${P.map(p=>`<div class="row2"><span>${esc(p.name)}</span><input type="tel" data-ph="${p.id}" value="${esc(p.phone||"")}" placeholder="93 99999-9999"><button class="sec" data-pd="${p.id}">Remover</button></div>`).join("")}</div><div class="card"><h2>Nova pessoa</h2><label>Nome</label><input id="pn"><label>WhatsApp (opcional)</label><input id="pf" type="tel"><button data-pa="1">Adicionar</button></div>`;
+}
+
+/* ---------- Acessos ---------- */
+async function acessos(){
+  let l=[];try{l=(await getDocs(collection(db,"users"))).docs.map(d=>d.data())}catch(e){}
+  $("#conteudo").innerHTML=`<div class="card"><h2>Acessos liberados</h2>${l.map(x=>`<div class="row">${esc(x.nome)}<small>${esc(x.usuario||"")} · ${esc(ALAS[x.ala]||x.ala)}</small></div>`).join("")||"<small>Nenhum ainda.</small>"}</div><div class="card"><h2>Novo acesso</h2><label>Nome da pessoa</label><input id="n"><label>Usuário (sem espaços)</label><input id="nu" autocapitalize="none"><label>Senha (6 ou mais caracteres)</label><input id="np"><label>Ala</label><select id="na">${Object.keys(ALAS).map(x=>`<option value="${x}">${esc(ALAS[x])}</option>`).join("")}</select><button data-ca="1">Criar acesso</button><p id="cm"></p></div>`;
+}
+
+/* ---------- Importar do app antigo ---------- */
+function imp(){
+  $("#conteudo").innerHTML=`<div class="card"><h2>1. Guardar a cópia do app antigo</h2><small>Cole o texto do botão "💾 Cópia" do app antigo.</small><textarea id="bk"></textarea><button data-ib="1">Guardar cópia</button><p id="im"></p></div><div class="card"><h2>2. Importar para o app novo</h2><small>Passa pessoas, escala dos cultos e ministérios para o app novo. Pode repetir se precisar.</small><button data-ii="1">Importar dados</button><p id="ii"></p></div>`;
+}
+async function importar(){
+  const s=await getDoc(doc(db,"import","backup"));if(!s.exists())return aviso("#ii","Guarde a cópia primeiro (passo 1).",1);
+  const o=JSON.parse(s.data().texto),m=o.min||{},L=o.L||{},S=o.sched||{},b=writeBatch(db);
+  b.set(doc(db,"config","pessoas"),{lista:(o.people||[]).map(p=>({id:p.id,name:p.name,phone:p.phone||""}))});
+  const A={musica:{rep:L.rep,ensaio:L.ensaio},mca:{plano:L.plano,mcalou:L.mcalou},midia:{estudo:L.estudo},jovens:{jtema:L.jtema,japlic:L.japlic,jlou:L.jlou},ebs:{}};
+  const campos={mca:["msg","tema","moral","mcaprof","mcaprof2","lan1","lan2"],jovens:["jmom","jhora"]};
+  Object.keys(A).forEach(k=>{const x=m[k]||{},d={equipe:x.equipe||[],tarefas:x.tarefas||[],lider:x.lider||""};
+    Object.keys(A[k]).forEach(f=>{d[f]=A[k][f]||[]});
+    if(k==="mca")d.flip=!!o.flip;
+    if(campos[k]){d.datas={};Object.keys(S).forEach(dt=>{const v={};campos[k].forEach(f=>{if(S[dt][f])v[f]=S[dt][f]});if(Object.keys(v).length)d.datas[dt]=v})}
+    b.set(doc(db,"alas",k),d)});
+  Object.keys(S).forEach(dt=>{const v={};["dir","preg","prof","cob","lou"].forEach(f=>{if(S[dt][f])v[f]=S[dt][f]});if(Object.keys(v).length)b.set(doc(db,"cultos",dt),v)});
+  await b.commit();
+  const r=await getDoc(doc(db,"config","pessoas"));P=r.exists()?(r.data().lista||[]):[];
+  aviso("#ii","✔ Importado: "+P.length+" pessoas e "+Object.keys(S).length+" datas de escala.");
+}
+
+/* ---------- Eventos ---------- */
+raiz.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  try{
+    if(d.tab)return ir(d.tab);
+    if(d.flip){AD.flip=!AD.flip;await salvaAla();return pintaMin()}
+    if(d.eqdel){AD.equipe=(AD.equipe||[]).filter(i=>i!==d.eqdel);await salvaAla();return pintaMin()}
+    if(d.m){const x=new Date(ym[0],ym[1]+Number(d.m),1);ym=[x.getFullYear(),x.getMonth()];return ir(tab)}
+    if(d.la){const k=d.la,i=$("#t_"+k),t=i.value.trim(),dt=$("#d_"+k);if(!t)return i.focus();
+      const it=k==="tarefas"?{t,ok:false}:{t};if(dt){if(!dt.value)return dt.focus();it.d=dt.value}
+      (AD[k]=AD[k]||[]).push(it);if(dt)AD[k].sort((a,c)=>a.d<c.d?-1:1);await salvaAla();return pintaMin()}
+    if(d.ld){if(!conf(b))return;const[k,i]=d.ld.split(":");AD[k].splice(Number(i),1);await salvaAla();return pintaMin()}
+    if(d.pa){const n=$("#pn").value.trim();if(!n)return $("#pn").focus();P.push({id:"p"+Date.now(),name:n,phone:$("#pf").value.trim()});P.sort((a,c)=>a.name.localeCompare(c.name,"pt-BR"));await salvaP();return pessoas()}
+    if(d.pd){if(!conf(b))return;P=P.filter(p=>p.id!==d.pd);await salvaP();return pessoas()}
+    if(d.ca){
+      const nome=$("#n").value.trim(),us=norm($("#nu").value),se=$("#np").value,al=$("#na").value;
+      if(!nome||!us||se.length<6)return aviso("#cm","Preencha o nome, o usuário e uma senha com 6 ou mais caracteres.",1);
+      try{const a=getAuth(initializeApp(cfg,"novo"+Date.now())),c=await createUserWithEmailAndPassword(a,us+DOM,se);
+        await setDoc(doc(db,"users",c.user.uid),{nome,usuario:us,ala:al});await signOut(a);return acessos()}
+      catch(x){return aviso("#cm",x.code==="auth/email-already-in-use"?"Esse usuário já existe.":"Não foi possível criar. Confira os dados.",1)}
+    }
+    if(d.ib){const t=$("#bk").value.trim();try{const o=JSON.parse(t);if(!Array.isArray(o.people))throw 0}catch(x){return aviso("#im","Texto inválido. Cole a cópia completa.",1)}
+      await setDoc(doc(db,"import","backup"),{texto:t,em:new Date().toISOString()});return aviso("#im","Cópia guardada.")}
+    if(d.ii){if(!conf(b))return;b.textContent="Importando…";await importar();b.textContent="Importar dados";b.dataset.a="";return}
+  }catch(x){toast("Algo deu errado. Tente de novo.")}
+});
+raiz.addEventListener("change",async e=>{
+  const t=e.target,d=t.dataset;
+  if(d.k&&d.f)return salvaCampo(d.k,d.f,t.value);
+  if(d.md){const[dt,f]=d.md.split(":");AD.datas=AD.datas||{};(AD.datas[dt]=AD.datas[dt]||{})[f]=t.value;return salvaAla()}
+  if(d.mp){const it=(AD.plano||[])[Number(t.value)];if(!it)return;AD.datas=AD.datas||{};(AD.datas[d.mp]=AD.datas[d.mp]||{}).tema=it.t;await salvaAla();return pintaMin()}
+  if(d.eqadd!==undefined&&t.value){(AD.equipe=AD.equipe||[]).push(t.value);await salvaAla();return pintaMin()}
+  if(d.pk&&t.value){const ta=raiz.querySelector(`textarea[data-k="${d.pk}"]`);ta.value=(ta.value?ta.value+"\n":"")+t.value;t.value="";return salvaCampo(d.pk,"lou",ta.value)}
+  if(d.eq){AD.equipe=(AD.equipe||[]).filter(i=>i!==d.eq);if(t.checked)AD.equipe.push(d.eq);return salvaAla()}
+  if(d.tk!==undefined){AD.tarefas[Number(d.tk)].ok=t.checked;await salvaAla();return pintaMin()}
+  if(d.ph){const p=pid(d.ph);if(p){p.phone=t.value.trim();return salvaP()}}
+  if(d.sa){alaSel=t.value;return min()}
+});
+</script>
+</body>
+</html>
