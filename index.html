@@ -111,6 +111,7 @@ async function escala(){
   let rep=[];if(me.ala==="coord"||me.ala==="musica"){try{rep=((await getDoc(doc(db,"alas","musica"))).data()||{}).rep||[]}catch(e){}}
   const opt=v=>`<option value="">— escolher —</option>`+P.map(p=>`<option value="${p.id}"${p.id===v?" selected":""}>${esc(p.name)}</option>`).join("");
   let h=`<div class="mes"><button class="sec" data-m="-1">‹</button><b>${esc(mes())}</b><button class="sec" data-m="1">›</button></div>`;
+  if(me.ala==="coord")h+=publicarH();
   if(!P.length)h+=`<div class="hint">Ainda não há pessoas cadastradas. A coordenação pode importar os dados do app antigo na aba Importar.</div>`;
   cultos().forEach(d=>{const k=key(d),c=C[k]||{},sab=d.getDay()===6;
     const sel=(f,t)=>ver(f)?`<label>${t}</label><select data-k="${k}" data-f="${f}"${pode(f)?"":" disabled"}>${opt(c[f])}</select>`:"";
@@ -251,6 +252,18 @@ async function importar(){
   aviso("#ii","✔ Importado: "+P.length+" pessoas e "+Object.keys(S).length+" datas de escala.");
 }
 
+/* ---------- Publicar escala (link sem senha) ---------- */
+const LINK="https://coordenacao7.github.io/escala-igreja/escala.html";
+function publicarH(){return`<div class="card"><h2>Escala para os irmãos</h2><small>Publica a escala num link sem senha. Cada irmão abre, escolhe o nome e vê só o que é dele. Telefones não aparecem.</small><button data-pub="1">📣 Publicar escala</button><p id="pbm"></p><a class="btn wa" target="_blank" rel="noopener" href="${wa("","Escala da igreja atualizada 🙏\nAbra o link, escolha seu nome e veja sua escala:\n"+LINK)}">Enviar o link no WhatsApp</a></div>`}
+async function publicar(){
+  const pessoas={},dias={},ini=key(new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate()-7));
+  P.forEach(p=>pessoas[p.id]=p.name);
+  (await getDocs(collection(db,"cultos"))).forEach(d=>{if(d.id>=ini){const x=d.data(),v={};["dir","preg","prof","cob","lou"].forEach(f=>{if(x[f])v[f]=x[f]});dias[d.id]=v}});
+  const m=await getDoc(doc(db,"alas","mca")),dt=(m.exists()&&m.data().datas)||{};
+  Object.keys(dt).forEach(k=>{if(k>=ini){dias[k]=dias[k]||{};["mcaprof","mcaprof2","lan1","lan2"].forEach(f=>{if(dt[k][f])dias[k][f]=dt[k][f]})}});
+  await setDoc(doc(db,"publico","escala"),{em:new Date().toISOString(),pessoas,dias});
+}
+
 /* ---------- Cópia de segurança ---------- */
 async function gerarCopia(){
   const o={v:2,em:new Date().toISOString(),cultos:{},alas:{},config:{},users:[]};
@@ -293,6 +306,7 @@ raiz.addEventListener("click",async e=>{
     }
     if(d.ib){const t=$("#bk").value.trim();try{const o=JSON.parse(t);if(!Array.isArray(o.people))throw 0}catch(x){return aviso("#im","Texto inválido. Cole a cópia completa.",1)}
       await setDoc(doc(db,"import","backup"),{texto:t,em:new Date().toISOString()});return aviso("#im","Cópia guardada.")}
+    if(d.pub){b.textContent="Publicando…";try{await publicar();aviso("#pbm","✔ Escala publicada em "+new Date().toLocaleString("pt-BR"))}catch(x){aviso("#pbm","Não foi possível publicar. Confira as regras do Firebase.",1)}b.textContent="📣 Publicar escala";return}
     if(d.gc){b.textContent="Gerando…";try{$("#gct").value=await gerarCopia();aviso("#gcm","✔ Cópia gerada em "+new Date().toLocaleString("pt-BR")+". Toque em Copiar texto.")}catch(x){aviso("#gcm","Não foi possível gerar a cópia.",1)}b.textContent="Gerar cópia";return}
     if(d.cc){const t=$("#gct");if(!t.value)return aviso("#gcm","Gere a cópia primeiro.",1);t.focus();t.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}try{if(navigator.clipboard)navigator.clipboard.writeText(t.value)}catch(x){}return aviso("#gcm",ok?"✔ Copiado. Cole onde for guardar.":"Segure sobre o texto e escolha Copiar.")}
     if(d.rc){const t=$("#rct").value.trim();if(!t)return aviso("#rcm","Cole a cópia primeiro.",1);if(!conf(b))return;b.textContent="Restaurando…";try{const n=await restaurarCopia(t);aviso("#rcm","✔ Restaurado ("+n+" itens). Recarregue a página.")}catch(x){aviso("#rcm","Texto inválido. Cole a cópia completa.",1)}b.textContent="Restaurar cópia";b.dataset.a="";return}

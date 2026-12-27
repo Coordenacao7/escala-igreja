@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Escala da Igreja</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--tx:#17262b;--mu:#566870;--ac:#0f6b63;--on:#fff;--bd:#d3dfdc}
+@media(prefers-color-scheme:dark){:root{--bg:#10191b;--card:#18252a;--tx:#eaf2f0;--mu:#9db1b6;--ac:#5fc9bc;--on:#06201d;--bd:#2c3f45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:19px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 14px 80px}
+h1{font-size:24px;margin:8px 0 14px}h2{font-size:20px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:12px 0}
+label{display:block;font-weight:600;color:var(--mu);margin:10px 0 4px}
+select{width:100%;min-height:56px;font:inherit;color:var(--tx);background:var(--card);border:2px solid var(--bd);border-radius:12px;padding:10px}
+button{min-height:52px;font:inherit;font-weight:700;border:0;border-radius:12px;padding:0 18px;background:var(--ac);color:var(--on);width:100%;margin-top:12px;cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border:2px solid var(--bd);width:auto;margin:0;min-height:48px}
+.mes{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0}
+.mes b{text-transform:capitalize;font-size:21px}
+li{margin:6px 0}small{color:var(--mu)}.ok{color:var(--ac);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app"><small>Carregando…</small></main>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,doc,getDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const cfg={
+  apiKey:"AIzaSyCIEMXeJ3KqmYB64p_aWhoCLSbNx0X4E_A",
+  authDomain:"igreja-iap-77a88.firebaseapp.com",
+  projectId:"igreja-iap-77a88",
+  appId:"1:4964312817:web:839ae645ec80c607186b50"
+};
+const db=getFirestore(initializeApp(cfg));
+const R={dir:"Dirigente do culto",preg:"Pregador(a)",prof:"Professor(a) da EBS",cob:"Cobertura da mídia",mcaprof:"Professora do MCA",mcaprof2:"Auxiliar do MCA",lan1:"Lanche das crianças",lan2:"Lanche das crianças"};
+const esc=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const raiz=document.getElementById("app");
+const hj=new Date();
+let D=null,eu="",ym=[hj.getFullYear(),hj.getMonth()],todos=false;
+try{eu=localStorage.getItem("eu")||""}catch(e){}
+const mes=()=>new Date(ym[0],ym[1],1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"});
+const pre=()=>ym[0]+"-"+String(ym[1]+1).padStart(2,"0");
+const rot=k=>{const d=new Date(k+"T12:00:00");return(d.getDay()===6?"Sábado ":"Domingo ")+k.split("-").reverse().join("/").slice(0,5)};
+async function ini(){
+  try{const s=await getDoc(doc(db,"publico","escala"));D=s.exists()?s.data():null}catch(e){D=null}
+  pinta();
+}
+function pinta(){
+  if(!D){raiz.innerHTML=`<h1>⛪ Escala da Igreja</h1><div class="card">A escala ainda não foi publicada. Fale com a coordenação.</div>`;return}
+  const ns=Object.entries(D.pessoas).sort((a,b)=>a[1].localeCompare(b[1],"pt-BR"));
+  const dias=Object.keys(D.dias).filter(k=>k.startsWith(pre())).sort();
+  let h=`<h1>⛪ Escala da Igreja</h1><label>Quem é você?</label><select id="eu"><option value="">— escolha seu nome —</option>${ns.map(n=>`<option value="${n[0]}"${n[0]===eu?" selected":""}>${esc(n[1])}</option>`).join("")}</select>`;
+  h+=`<div class="mes"><button class="sec" data-m="-1">‹</button><b>${esc(mes())}</b><button class="sec" data-m="1">›</button></div>`;
+  if(!todos){
+    if(!eu)h+=`<div class="card"><small>Escolha seu nome acima para ver o que é seu.</small></div>`;
+    else{const l=[];dias.forEach(k=>Object.keys(R).forEach(f=>{if(D.dias[k][f]===eu)l.push(`<li><b>${rot(k)}</b> – ${R[f]}</li>`)}));
+      h+=`<div class="card"><h2>Minha escala</h2>${l.length?`<ul>${l.join("")}</ul>`:`<small>Você não está escalado(a) neste mês. 🙏</small>`}</div>`}
+    h+=`<button class="sec" style="width:100%" data-t="1">Ver a escala completa do mês</button>`;
+  }else{
+    h+=dias.map(k=>{const x=D.dias[k];return`<div class="card"><h2>${rot(k)}</h2>${Object.keys(R).filter(f=>x[f]&&D.pessoas[x[f]]).map(f=>`<div>${R[f]}: <b>${esc(D.pessoas[x[f]])}</b></div>`).join("")}${x.lou?`<div style="margin-top:6px"><small>Louvores</small><br>${esc(x.lou).replace(/\n/g,"<br>")}</div>`:""}</div>`}).join("")||`<div class="card"><small>Nada publicado neste mês.</small></div>`;
+    h+=`<button class="sec" style="width:100%" data-t="1">Ver só a minha escala</button>`;
+  }
+  h+=`<p><small>Atualizada em ${new Date(D.em).toLocaleString("pt-BR")}</small></p>`;
+  raiz.innerHTML=h;
+}
+raiz.addEventListener("change",e=>{if(e.target.id==="eu"){eu=e.target.value;try{localStorage.setItem("eu",eu)}catch(x){}pinta()}});
+raiz.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.m){const x=new Date(ym[0],ym[1]+Number(b.dataset.m),1);ym=[x.getFullYear(),x.getMonth()];pinta()}
+  if(b.dataset.t){todos=!todos;pinta()}});
+ini();
+</script>
+</body>
+</html>
