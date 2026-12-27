@@ -75,6 +75,7 @@ function abas(){const a=me.ala;
   if(a==="coord")return[["escala","📅 Escala"],["min","🙌 Ministérios"],["pessoas","👥 Pessoas"],["acessos","🔑 Acessos"],["imp","📥 Importar"]];
   if(a==="musica")return[["escala","📅 Escala"],["min","🎵 Celebração"]];
   if(a==="mca")return[["min","🧒 Classe das crianças"]];
+  if(a==="jovens")return[["min","🎸 Jovens"]];
   if(a==="midia")return[["min","📸 Mídia"]];
   return[["min","🙌 Meu ministério"]];
 }
@@ -134,12 +135,13 @@ function msgEnsaio(){const a=(AD.ensaio||[]).filter(x=>x.d>=key(new Date()));ret
 function pintaMin(){
   const k=alaAtual(),c=me.ala==="coord";
   let h=c?`<div class="card"><label>Ver a ala</label><select data-sa="1">${["musica","mca","midia","jovens","ebs"].map(x=>`<option value="${x}"${x===k?" selected":""}>${esc(ALAS[x])}</option>`).join("")}</select></div>`:"";
-  if(k==="mca"||k==="midia")h+=mesNavH();h+=`<div class="card"><h2>${esc(ALAS[k]||k)}</h2>`;
+  if(k==="mca"||k==="midia"||k==="jovens")h+=mesNavH();h+=`<div class="card"><h2>${esc(ALAS[k]||k)}</h2>`;
   if(RESP[k])h+=`<label>Responsável</label><div class="hint">${esc(RESP[k])}</div>`;
   h+=equipeH();
   if(k==="musica")h+=listaH("rep","🎼 Repertório (você escolhe os louvores)","Nome do louvor")+listaH("ensaio","📢 Dias de ensaio (avisar no culto)","Ex.: ensaio geral às 19h",1)+`<a class="btn wa" target="_blank" rel="noopener" href="${wa("",msgEnsaio())}">Avisar a equipe sobre os ensaios</a>`;
   else if(k==="mca")h+=lembH()+mcaEscalaH()+listaH("plano","📋 Plano de Ação Regional do MCA (temas por data)","Tema conforme o Plano",1)+cantaH()+listaH("mcalou","🎶 Louvores para ensaiar","Nome do louvor");
   else if(k==="midia")h+=painelH()+coberturaH()+listaH("estudo","📚 Dias de estudo: tecnologia e inovação","Tema do estudo",1);
+  else if(k==="jovens")h+=jReunH()+listaH("jtema","📖 Tema de estudo (por data)","Tema do estudo",1)+listaH("japlic","🧭 Aplicação prática / exposição do estudo (por data)","Como aplicar na vida e quem expõe",1)+listaH("jlou","🎶 Ensaio de louvores (por data)","Louvores a ensaiar",1);
   else h+=`<div class="hint">As telas deste ministério chegam na próxima etapa. Os dados do app antigo já estão guardados.</div>`;
   h+=tarefasH(k)+`</div>`;
   $("#conteudo").innerHTML=h;
@@ -195,6 +197,12 @@ function painelH(){let tot=0,f=0,sem=0;
   const ab=(AD.tarefas||[]).filter(x=>!x.ok).length;
   return`<label>📊 Desempenho do app em ${esc(mes())}</label><div class="hint">Escala preenchida: <b>${f} de ${tot}</b> funções (${tot?Math.round(f*100/tot):0}%)<br>Cultos sem cobertura de mídia: <b>${sem}</b><br>Pessoas cadastradas: <b>${P.length}</b><br>Entregas abertas: <b>${ab}</b></div>`}
 function coberturaH(){return`<label>📸 Escala de cobertura dos cultos</label>`+cultos().map(d=>{const q=key(d);return`<div class="row" style="display:block"><b>${d.getDay()===6?"Sábado":"Domingo"} ${br(q)}</b>${eqSel(q,(C[q]||{}).cob)}</div>`}).join("")}
+
+/* ---------- Jovens ---------- */
+function jReunH(){let h=`<label>🕑 Horário da reunião (sábado)</label><small>Escolha se será na hora da EBS ou em outro momento do dia.</small>`;
+  cultos().filter(d=>d.getDay()===6).forEach(d=>{const q=key(d),m=dd(q,"jmom"),hr=dd(q,"jhora"),tm=(AD.jtema||[]).find(x=>x.d===q),qd=m==="ebs"?"na hora da EBS":(m==="outro"&&hr?"às "+hr:"");
+    h+=`<div class="row" style="display:block"><b>Sábado ${br(q)}</b><select data-md="${q}:jmom"><option value="">— definir —</option><option value="ebs"${m==="ebs"?" selected":""}>Na hora da EBS</option><option value="outro"${m==="outro"?" selected":""}>Outro horário</option></select>${m==="outro"?`<input type="time" data-md="${q}:jhora" value="${esc(hr)}">`:""}${qd?`<a class="btn wa" target="_blank" rel="noopener" href="${wa("","Oii, a Paz! 🙏\nReunião dos jovens no sábado "+br(q)+", "+qd+"."+(tm?"\nTema: "+tm.t:"")+"\nVamos juntos! 🎸")}">Avisar os jovens</a>`:""}</div>`});
+  return h}
 
 /* ---------- Pessoas ---------- */
 const salvaP=async()=>{try{await setDoc(doc(db,"config","pessoas"),{lista:P});toast("Salvo")}catch(e){toast("Não foi possível salvar")}};
@@ -258,7 +266,7 @@ raiz.addEventListener("click",async e=>{
 raiz.addEventListener("change",async e=>{
   const t=e.target,d=t.dataset;
   if(d.k&&d.f)return salvaCampo(d.k,d.f,t.value);
-  if(d.md){const[dt,f]=d.md.split(":");AD.datas=AD.datas||{};(AD.datas[dt]=AD.datas[dt]||{})[f]=t.value;return salvaAla()}
+  if(d.md){const[dt,f]=d.md.split(":");AD.datas=AD.datas||{};(AD.datas[dt]=AD.datas[dt]||{})[f]=t.value;await salvaAla();if(f==="jmom")pintaMin();return}
   if(d.mp){const it=(AD.plano||[])[Number(t.value)];if(!it)return;AD.datas=AD.datas||{};(AD.datas[d.mp]=AD.datas[d.mp]||{}).tema=it.t;await salvaAla();return pintaMin()}
   if(d.eqadd!==undefined&&t.value){(AD.equipe=AD.equipe||[]).push(t.value);await salvaAla();return pintaMin()}
   if(d.pk&&t.value){const ta=raiz.querySelector(`textarea[data-k="${d.pk}"]`);ta.value=(ta.value?ta.value+"\n":"")+t.value;t.value="";return salvaCampo(d.pk,"lou",ta.value)}
