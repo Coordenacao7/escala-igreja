@@ -72,7 +72,7 @@ const ver=f=>!(me.ala==="musica"&&f==="cob")&&!(me.ala==="midia"&&f==="dir");
 const alaAtual=()=>me.ala==="coord"?alaSel:me.ala;
 function conf(b){if(b.dataset.a!=="1"){b.dataset.a="1";b.textContent="Confirmar?";return false}return true}
 function abas(){const a=me.ala;
-  if(a==="coord")return[["escala","📅 Escala"],["min","🙌 Ministérios"],["pessoas","👥 Pessoas"],["acessos","🔑 Acessos"],["imp","📥 Importar"]];
+  if(a==="coord")return[["escala","📅 Escala"],["min","🙌 Ministérios"],["pessoas","👥 Pessoas"],["acessos","🔑 Acessos"],["imp","💾 Cópia"]];
   if(a==="musica")return[["escala","📅 Escala"],["min","🎵 Celebração"]];
   if(a==="mca")return[["min","🧒 Classe das crianças"]];
   if(a==="jovens")return[["min","🎸 Jovens"]];
@@ -218,7 +218,7 @@ async function acessos(){
 
 /* ---------- Importar do app antigo ---------- */
 function imp(){
-  $("#conteudo").innerHTML=`<div class="card"><h2>1. Guardar a cópia do app antigo</h2><small>Cole o texto do botão "💾 Cópia" do app antigo.</small><textarea id="bk"></textarea><button data-ib="1">Guardar cópia</button><p id="im"></p></div><div class="card"><h2>2. Importar para o app novo</h2><small>Passa pessoas, escala dos cultos e ministérios para o app novo. Pode repetir se precisar.</small><button data-ii="1">Importar dados</button><p id="ii"></p></div>`;
+  $("#conteudo").innerHTML=`<div class="card"><h2>1. Guardar a cópia do app antigo</h2><small>Cole o texto do botão "💾 Cópia" do app antigo.</small><textarea id="bk"></textarea><button data-ib="1">Guardar cópia</button><p id="im"></p></div><div class="card"><h2>2. Importar para o app novo</h2><small>Passa pessoas, escala dos cultos e ministérios para o app novo. Pode repetir se precisar.</small><button data-ii="1">Importar dados</button><p id="ii"></p></div><div class="card"><h2>3. Cópia de segurança do app novo</h2><small>Guarde o texto num lugar seguro (notas do celular, e-mail ou WhatsApp para você mesma). Os usuários e as senhas não entram na cópia.</small><button data-gc="1">Gerar cópia</button><textarea id="gct" readonly placeholder="A cópia aparece aqui"></textarea><button data-cc="1">Copiar texto</button><p id="gcm"></p><label>Restaurar uma cópia</label><textarea id="rct" placeholder="Cole aqui a cópia salva"></textarea><button data-rc="1">Restaurar cópia</button><p id="rcm"></p></div>`;
 }
 async function importar(){
   const s=await getDoc(doc(db,"import","backup"));if(!s.exists())return aviso("#ii","Guarde a cópia primeiro (passo 1).",1);
@@ -235,6 +235,25 @@ async function importar(){
   await b.commit();
   const r=await getDoc(doc(db,"config","pessoas"));P=r.exists()?(r.data().lista||[]):[];
   aviso("#ii","✔ Importado: "+P.length+" pessoas e "+Object.keys(S).length+" datas de escala.");
+}
+
+/* ---------- Cópia de segurança ---------- */
+async function gerarCopia(){
+  const o={v:2,em:new Date().toISOString(),cultos:{},alas:{},config:{},users:[]};
+  (await getDocs(collection(db,"cultos"))).forEach(d=>o.cultos[d.id]=d.data());
+  (await getDocs(collection(db,"alas"))).forEach(d=>o.alas[d.id]=d.data());
+  (await getDocs(collection(db,"config"))).forEach(d=>o.config[d.id]=d.data());
+  (await getDocs(collection(db,"users"))).forEach(d=>{const x=d.data();o.users.push({nome:x.nome,usuario:x.usuario,ala:x.ala})});
+  return JSON.stringify(o);
+}
+async function restaurarCopia(t){
+  const o=JSON.parse(t);if(!o.cultos||!o.alas)throw 0;
+  const itens=[];
+  Object.keys(o.config||{}).forEach(k=>itens.push(["config",k,o.config[k]]));
+  Object.keys(o.alas).forEach(k=>itens.push(["alas",k,o.alas[k]]));
+  Object.keys(o.cultos).forEach(k=>itens.push(["cultos",k,o.cultos[k]]));
+  for(let i=0;i<itens.length;i+=400){const b=writeBatch(db);itens.slice(i,i+400).forEach(x=>b.set(doc(db,x[0],x[1]),x[2]));await b.commit()}
+  return itens.length;
 }
 
 /* ---------- Eventos ---------- */
@@ -260,6 +279,9 @@ raiz.addEventListener("click",async e=>{
     }
     if(d.ib){const t=$("#bk").value.trim();try{const o=JSON.parse(t);if(!Array.isArray(o.people))throw 0}catch(x){return aviso("#im","Texto inválido. Cole a cópia completa.",1)}
       await setDoc(doc(db,"import","backup"),{texto:t,em:new Date().toISOString()});return aviso("#im","Cópia guardada.")}
+    if(d.gc){b.textContent="Gerando…";try{$("#gct").value=await gerarCopia();aviso("#gcm","✔ Cópia gerada em "+new Date().toLocaleString("pt-BR")+". Toque em Copiar texto.")}catch(x){aviso("#gcm","Não foi possível gerar a cópia.",1)}b.textContent="Gerar cópia";return}
+    if(d.cc){const t=$("#gct");if(!t.value)return aviso("#gcm","Gere a cópia primeiro.",1);t.focus();t.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}try{if(navigator.clipboard)navigator.clipboard.writeText(t.value)}catch(x){}return aviso("#gcm",ok?"✔ Copiado. Cole onde for guardar.":"Segure sobre o texto e escolha Copiar.")}
+    if(d.rc){const t=$("#rct").value.trim();if(!t)return aviso("#rcm","Cole a cópia primeiro.",1);if(!conf(b))return;b.textContent="Restaurando…";try{const n=await restaurarCopia(t);aviso("#rcm","✔ Restaurado ("+n+" itens). Recarregue a página.")}catch(x){aviso("#rcm","Texto inválido. Cole a cópia completa.",1)}b.textContent="Restaurar cópia";b.dataset.a="";return}
     if(d.ii){if(!conf(b))return;b.textContent="Importando…";await importar();b.textContent="Importar dados";b.dataset.a="";return}
   }catch(x){toast("Algo deu errado. Tente de novo.")}
 });
