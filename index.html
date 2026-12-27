@@ -76,6 +76,7 @@ function abas(){const a=me.ala;
   if(a==="musica")return[["escala","📅 Escala"],["min","🎵 Celebração"]];
   if(a==="mca")return[["min","🧒 Classe das crianças"]];
   if(a==="jovens")return[["min","🎸 Jovens"]];
+  if(a==="membro")return[["minha","🙋 Minha escala"]];
   if(a==="midia")return[["min","📸 Mídia"]];
   return[["min","🙌 Meu ministério"]];
 }
@@ -101,7 +102,7 @@ function inicio(){
 async function ir(t){
   tab=t;$("#nav").innerHTML=abas().map(a=>`<button data-tab="${a[0]}" class="${a[0]===t?"on":""}">${a[1]}</button>`).join("");
   $("#conteudo").innerHTML="<small>Carregando…</small>";
-  try{await({escala,min,pessoas,acessos,imp}[t])()}catch(e){$("#conteudo").innerHTML='<p class="er">Não foi possível carregar. Confira a internet e tente de novo.</p>'}
+  try{await({escala,min,minha,pessoas,acessos,imp}[t])()}catch(e){$("#conteudo").innerHTML='<p class="er">Não foi possível carregar. Confira a internet e tente de novo.</p>'}
 }
 
 /* ---------- Escala dos cultos ---------- */
@@ -203,6 +204,19 @@ function jReunH(){let h=`<label>🕑 Horário da reunião (sábado)</label><smal
   cultos().filter(d=>d.getDay()===6).forEach(d=>{const q=key(d),m=dd(q,"jmom"),hr=dd(q,"jhora"),tm=(AD.jtema||[]).find(x=>x.d===q),qd=m==="ebs"?"na hora da EBS":(m==="outro"&&hr?"às "+hr:"");
     h+=`<div class="row" style="display:block"><b>Sábado ${br(q)}</b><select data-md="${q}:jmom"><option value="">— definir —</option><option value="ebs"${m==="ebs"?" selected":""}>Na hora da EBS</option><option value="outro"${m==="outro"?" selected":""}>Outro horário</option></select>${m==="outro"?`<input type="time" data-md="${q}:jhora" value="${esc(hr)}">`:""}${qd?`<a class="btn wa" target="_blank" rel="noopener" href="${wa("","Oii, a Paz! 🙏\nReunião dos jovens no sábado "+br(q)+", "+qd+"."+(tm?"\nTema: "+tm.t:"")+"\nVamos juntos! 🎸")}">Avisar os jovens</a>`:""}</div>`});
   return h}
+
+/* ---------- Minha escala (membros) ---------- */
+async function minha(){
+  C={};(await getDocs(collection(db,"cultos"))).forEach(d=>C[d.id]=d.data());
+  const eu=P.find(p=>norm(p.name)===norm(me.nome));
+  const R={dir:"Dirigente do culto",preg:"Pregador(a)",prof:"Professor(a) da EBS",cob:"Cobertura da mídia"};
+  let h=mesNavH();
+  if(!eu){$("#conteudo").innerHTML=h+`<div class="hint">Seu nome ainda não está ligado à escala. Fale com a coordenação.</div>`;return}
+  const l=[];
+  cultos().forEach(d=>{const k=key(d),c=C[k]||{};Object.keys(R).forEach(f=>{if(c[f]===eu.id)l.push(`<li><b>${d.getDay()===6?"Sábado":"Domingo"} ${br(k)}</b> – ${R[f]}</li>`)})});
+  h+=`<div class="card"><h2>${esc(me.nome)}</h2>${l.length?`<ul>${l.join("")}</ul>`:`<small>Você não está escalado(a) em ${esc(mes())}.</small>`}</div>`;
+  $("#conteudo").innerHTML=h;
+}
 
 /* ---------- Pessoas ---------- */
 const salvaP=async()=>{try{await setDoc(doc(db,"config","pessoas"),{lista:P});toast("Salvo")}catch(e){toast("Não foi possível salvar")}};
